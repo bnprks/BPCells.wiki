@@ -12,6 +12,8 @@ Purpose: Make it faster to re-build + test BPCells, and make it faster to instal
 
    - (`-fuse-ld=mold` only works on clang and gcc 12.1.0 and newer according to the [mold docs](https://github.com/rui314/mold?tab=readme-ov-file#how-to-use). If your gcc is older either upgrade or install clang)
 
+   - Add to your `~/.R/Makevars` file:
+
    - ```
      LDFLAGS=-fuse-ld=mold 
      CC=ccache gcc 
