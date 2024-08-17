@@ -1,10 +1,8 @@
-# Dev environment setup (specific for linux / WSL)
+# Faster R package (re)installation
 
 Purpose: Make it faster to re-build + test BPCells, and make it faster to install + test other packages
 
-1. Install R and BPCells
-
-2. Set up `~/.R/Makevars` to support faster build times
+1. Set up `~/.R/Makevars` to support faster build times
 
    - Install `ccache` and `mold` (generally available through package managers like apt). ccache caches compilation outputs to speed up repeated compiles of identical input files. mold is a fast, parallelized linker that greatly speeds up the final linking step in compilation
 
@@ -21,7 +19,7 @@ Purpose: Make it faster to re-build + test BPCells, and make it faster to instal
      MAKEFLAGS=--jobs=12
      ```
 
-3. Set up R to install binary packages from Posit package manager [link](https://packagemanager.posit.co/client/#/repos/cran/setup)
+2. Set up R to install binary packages from Posit package manager [link](https://packagemanager.posit.co/client/#/repos/cran/setup)
 
    - Add to your `~/.Rprofile` file:
 
@@ -39,10 +37,11 @@ Purpose: Make it faster to re-build + test BPCells, and make it faster to instal
      )
      ```
 
-4. When you need an equivalent of python's `virtualenv`, use the `renv` package ([link](https://rstudio.github.io/renv/articles/renv.html)). It will set up an isolated set of R package installs for all R sessions started within the folder.
+3. When you need an equivalent of python's `virtualenv`, use the `renv` package ([link](https://rstudio.github.io/renv/articles/renv.html)). It will set up an isolated set of R package installs for all R sessions started within the folder.
 
 
 # Generating the documentation site
+Purpose: Be able to locally generate the docs site to check doc-string formatting and update the BPCells documentation website
 
 Getting started:
 1. Install [pkgdown](https://pkgdown.r-lib.org/) `install.packages("pkgdown")`
@@ -61,3 +60,24 @@ Other items to know:
   - This file also has many other configuration options for site setup. Search the pkgdown docs or github issues to find relevant options to adjust as needed
 - If you are updating function docs, always run `devtools::document()` first, or else `pkgdown::build_reference()` will not have your updated contents
 - If you commit and push to the `docs-html` branch, the docs website will update within seconds/minutes. Just commit from within the `r/docs` folder if you're using the suggested worktree setup
+
+# Profiling C++ code
+Purpose: Help optimize C++ code by identifying which parts are responsible for the majority of runtime
+
+Setup + usage instructions [here](https://github.com/bnprks/Rgperftools)
+
+Nice features of gperftools:
+
+- Runs a small web server to let you review profiling results in your web browser
+- See time spent on a per-function level (including a helpful flame-graph view)
+- View time spent within a function at approximately a per-line view
+- See the assembly code that corresponds to each line of source code
+
+Cons of gperftools:
+
+- Slower to get set up than just timing a chunk of code. 
+- Compiler optimizations sometimes mean that per-line metrics are not available in a function
+
+General profiling tips:
+- gperftools-style function/line-level profiling won't help diagnose systemic problems like poor use of cache, memory bottlenecks, file I/O bottlenecks. 
+- In BPCells, often just a few functions or lines of code are responsible for a large majority of the runtime. You should only focus your optimization on these small number of bottlenecks.
