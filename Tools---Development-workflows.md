@@ -81,3 +81,55 @@ Cons of gperftools:
 General profiling tips:
 - gperftools-style function/line-level profiling won't help diagnose systemic problems like poor use of cache, memory bottlenecks, file I/O bottlenecks. 
 - In BPCells, often just a few functions or lines of code are responsible for a large majority of the runtime. You should only focus your optimization on these small number of bottlenecks.
+
+
+# Checking generated assembly of C++ functions
+
+Purpose: Check the generated assembly for hot function loops to see what optimizations are or are not successfully applied.
+
+Steps:
+
+1. Compile the code with optimizations enabled:
+
+   ```R
+   library(pkgbuild)
+   flags <- pkgbuild::compiler_flags(debug=FALSE)
+   new_compiler_flags <- function(debug=FALSE) {flags}
+   assignInNamespace('compiler_flags', new_compiler_flags, 'pkgbuild')
+   
+   devtools::load_all("r", recompile=TRUE)
+   ```
+
+2. Locate the `BPCells.so` file and search for the address of the function you care about:
+
+   ```shell
+   nm -gDC r/src/BPCells.so | grep pseudobulk_matrix
+   ```
+
+   This results in the following output:
+
+   ```
+   000000000027cca0 T _BPCells_pseudobulk_matrix_cpp
+   000000000021d0e0 T pseudobulk_matrix_cpp(SEXPREC*, std::vector<unsigned int, std::allocator<unsigned int> >, int, bool)
+   000000000033c100 W BPCells::PseudobulkStats BPCells::pseudobulk_matrix<double>(std::unique_ptr<BPCells::MatrixLoader<double>, std::default_delete<BPCells::MatrixLoader<double> > >&&, std::vector<unsigned int, std::allocator<unsigned int> > const&, BPCells::PseudobulkStatsMethod, bool, std::atomic<bool>*)
+   000000000033b650 W BPCells::PseudobulkStats BPCells::pseudobulk_matrix<float>(std::unique_ptr<BPCells::MatrixLoader<float>, std::default_delete<BPCells::MatrixLoader<float> > >&&, std::vector<unsigned int, std::allocator<unsigned int> > const&, BPCells::PseudobulkStatsMethod, bool, std::atomic<bool>*)
+   000000000033ab70 W BPCells::PseudobulkStats BPCells::pseudobulk_matrix<unsigned int>(std::unique_ptr<BPCells::MatrixLoader<unsigned int>, std::default_delete<BPCells::MatrixLoader<unsigned int> > >&&, std::vector<unsigned int, std::allocator<unsigned int> > const&, BPCells::PseudobulkStatsMethod, bool, std::atomic<bool>*)
+   ```
+
+   We can see that the third line has the address we want: `0x000000000033c100`
+
+3. Use `gdb` to print the assembly code for the function:
+
+   ```shell
+   gdb -batch -ex 'file r/src/BPCells.so' -ex 'set disassembly-flavor intel' -ex 'disassemble 0x000000000033c100' > pseudobulk_matrix.asm
+   ```
+
+   To use the debug symbols to get source lines, we can use `disassemble /s 0x000000000033c100`, which will print out the corresponding source line interleaved with the assembly code.
+
+4. My recommended workflow is to make two files, one with and one without source code annotations. Find the location of the relevant code using the source annotations, then read the plain assembly code directly to see what's going on.
+
+Other options:
+
+**Ghidra**: You can also try using [ghidra](https://ghidra-sre.org/) which is a very good free binary analysis tool. It can do nice things like printing arrows for where jumps go and display which registers contain which variable names.  However, I was not able to get it to show the source code mapping in a reasonable way
+
+**gdb_disassemble.py**: A wrapper that does steps 2+3 more easily is available in [this gist](https://gist.github.com/bnprks/eab8287fa91210c4083713b052a99d7f), which in this example would be used as `gdb_disassemble.py --show-source r/src/BPCells.so psedubulk_matrix output.asm`
