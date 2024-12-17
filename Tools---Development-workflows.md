@@ -133,3 +133,53 @@ Other options:
 **Ghidra**: You can also try using [ghidra](https://ghidra-sre.org/) which is a very good free binary analysis tool. It can do nice things like printing arrows for where jumps go and display which registers contain which variable names.  However, I was not able to get it to show the source code mapping in a reasonable way
 
 **gdb_disassemble.py**: A wrapper that does steps 2+3 more easily is available in [this gist](https://gist.github.com/bnprks/eab8287fa91210c4083713b052a99d7f), which in this example would be used as `gdb_disassemble.py --show-source r/src/BPCells.so psedubulk_matrix output.asm`
+
+
+# Using GDB to locate C++ crashes
+
+Purpose: Diagnose where a C++ error is happening
+
+1. Set up your R session:
+
+   - Open an R session and a separate terminal window, and run your code up until just before the line that will cause the crash
+   - Get the R process ID using `Sys.getpid()`
+
+2. Set up GDB:
+
+   - In a separate terminal window, run `sudo gdb -p <ID of the process>` 
+   - Once the GDB prompt comes up, type the command `catch throw` then press enter. (You can skip this if the crash you're diagnosing crashes the whole R session)
+   - Finally, type `c` then enter, which will allow your R session to run again
+
+3. Back in your R session, run the line that will cause the crash. It should pause rather than crashing or printing an error message
+
+4. In the GDB window, you should see a prompt again. Type `where` and enter to see the location of the crash in C++. It should look something like this, with BPCells C++ functions listed just after the first few list entries
+
+   ```
+   Thread 1 "R" hit Catchpoint 1 (exception thrown), 0x000072d82aabb35a in __cxa_throw () from /usr/lib/x86_64-linux-gnu/libstdc++.so.6
+   (gdb) where
+   #0  0x000072d82aabb35a in __cxa_throw () from /usr/lib/x86_64-linux-gnu/libstdc++.so.6
+   #1  0x000072d7a71ca401 in BPCells::FileNumReader<unsigned int>::FileNumReader (this=0x5b38320b2830, path=0x5b382503eb00 "/home/bparks/dev/github/bnprks/BPCells/test_mat/shape")
+       at bpcells-cpp/arrayIO/binaryfile.h:83
+   #2  0x000072d7a72d398c in std::make_unique<BPCells::FileNumReader<unsigned int>, char const*> () at /usr/include/c++/13/bits/unique_ptr.h:1069
+   #3  BPCells::FileReaderBuilder::openUIntReader (this=this@entry=0x7ffec3dbf870, name="shape") at bpcells-cpp/arrayIO/binaryfile.cpp:103
+   #4  0x000072d7a7219ea5 in BPCells::StoredMatrix<double>::openPacked (rb=..., load_size=load_size@entry=1024) at bpcells-cpp/matrixIterators/StoredMatrix.h:220
+   #5  0x000072d7a71f5820 in dims_matrix_reader_builder (rb=...) at matrix_io.cpp:104
+   #6  0x000072d7a71f5f18 in dims_matrix_file_cpp (dir="/home/bparks/dev/github/bnprks/BPCells/test_mat", buffer_size=buffer_size@entry=8192) at matrix_io.cpp:319
+   #7  0x000072d7a72a622a in _BPCells_dims_matrix_file_cpp (dirSEXP=0x5b38335090a8, buffer_sizeSEXP=<optimized out>) at RcppExports.cpp:1060
+   ```
+
+5. Type `c` in GDB again and press enter. At this point your R session should un-pause and crash/error. 
+
+   - If the R session does not unpause, and gdb displays another command prompt, there may be multiple exceptions being thrown (`catch throw` might pause on some things that aren't actually a BPCells error)
+   - In this case, repeat running the `where` command followed by the `c` command until you actually get the crash you want
+
+6. Report the list of functions printed out by `where` to help diagnose the source of the problem
+
+
+
+Helpful tips:
+
+- If at any point you want to quit GDB, first type Control-C which will stop your R program and bring up the GDB command prompt. From there, you can run the `quit` command to exit GDB
+- If you are using MacOS, you might find this debugging very challenging due to complicated permissions requirements. If you have trouble, I recommend giving up early as it is easier to reproduce your error on a Linux machine than to get a Mac to work.
+
+
