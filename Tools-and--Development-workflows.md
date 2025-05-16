@@ -19,6 +19,10 @@ Purpose: Make it faster to re-build + test BPCells, and make it faster to instal
      MAKEFLAGS=--jobs=12
      ```
 
+   - Notes for Windows: 
+      - The `Makevars` path will be in `/User/[your-user]/Documents/.R/Makevars.win`. To use ccache, install [rtools](https://cran.r-project.org/bin/windows/Rtools/), then open Rtools bash and run `pacman -S mingw-w64-x86_64-ccache` ([link](https://packages.msys2.org/packages/mingw-w64-x86_64-ccache)). Use the full MSYS2 path for ccache in `Makevars.win`: `CXX=/mingw64/bin/ccache g++`
+      - When you use `devtools::load_all()` you need to disable the `-O0` flag, since Windows debug builds can segfault from unaligned loads of vector arguments in Highway functions ([see this issue](https://github.com/google/highway/issues/332)). Use the `pkgbuild` override snippet from below.
+
 2. Set up R to install binary packages from Posit package manager [link](https://packagemanager.posit.co/client/#/repos/cran/setup)
 
    - Add to your `~/.Rprofile` file:
